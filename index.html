@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shopee Pro Analyzer - Jhennifer Bicalho</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+        * { font-family: 'Inter', sans-serif; }
+        body { background: #f3f4f6; }
+        .brand-gradient { background: linear-gradient(135deg, #ee4d2d 0%, #ff6b35 100%); }
+        .card { background: white; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+        .drop-zone { 
+            border: 3px dashed #ee4d2d; 
+            transition: all 0.3s;
+            background: #fff5f2;
+        }
+        .drop-zone:hover, .drop-zone.drag { 
+            background: #ffe8e0; 
+            border-color: #ff6b35;
+            transform: scale(1.01);
+        }
+        .btn-primary { 
+            background: linear-gradient(135deg, #ee4d2d, #ff6b35); 
+            color: white; 
+            padding: 12px 28px; 
+            border-radius: 10px; 
+            font-weight: 600;
+            transition: all 0.2s;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(238,77,45,0.4); }
+        .kpi-box { 
+            background: white; 
+            border-radius: 12px; 
+            padding: 20px; 
+            box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+            border-left: 4px solid #ee4d2d;
+        }
+        .status-pill { 
+            padding: 6px 14px; 
+            border-radius: 20px; 
+            color: white; 
+            font-weight: 700; 
+            font-size: 12px;
+            display: inline-block;
+        }
+        .pill-exc { background: linear-gradient(135deg, #10b981, #059669); }
+        .pill-good { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+        .pill-warn { background: linear-gradient(135deg, #f59e0b, #d97706); }
+        .pill-crit { background: linear-gradient(135deg, #ef4444, #dc2626); }
+        .product-card { 
+            background: white; 
+            border-radius: 12px; 
+            padding: 18px; 
+            margin: 10px 0;
+            border: 1px solid #e5e7eb;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .product-card:hover { 
+            transform: translateY(-2px); 
+            box-shadow: 0 6px 16px rgba(0,0,0,0.1);
+            border-color: #ee4d2d;
+        }
+        .rec-card { 
+            border-left: 4px solid; 
+            padding: 10px 14px; 
+            margin: 6px 0; 
+            border-radius: 0 8px 8px 0;
+            font-size: 13px;
+        }
+        .rec-high { border-color: #ef4444; background: #fef2f2; }
+        .rec-med { border-color: #f59e0b; background: #fffbeb; }
+        .rec-low { border-color: #10b981; background: #f0fdf4; }
+        .modal-bg { 
+            display: none; 
+            position: fixed; 
+            inset: 0; 
+            background: rgba(0,0,0,0.6); 
+            z-index: 1000; 
+            overflow-y: auto;
+            padding: 40px 20px;
+        }
+        .modal-bg.open { display: flex; align-items: flex-start; justify-content: center; }
+        .modal-box { 
+            background: white; 
+            border-radius: 16px; 
+            max-width: 1000px; 
+            width: 100%; 
+            box-shadow: 0 25px 50px rgba(0,0,0,0.3);
+        }
+        .tab-btn { 
+            padding: 10px 18px; 
+            border-radius: 10px; 
+            font-weight: 600; 
+            cursor: pointer; 
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        .tab-btn:hover { background: #f3f4f6; }
+        .tab-btn.active { background: #ee4d2d; color: white; }
+        .metric-grid { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); 
+            gap: 10px; 
+            margin: 12px 0;
+        }
+        .metric-item { 
+            background: #f9fafb; 
+            padding: 12px; 
+            border-radius: 8px; 
+            text-align: center;
+        }
+        .metric-label { font-size: 11px; color: #6b7280; text-transform: uppercase; font-weight: 600; }
+        .metric-value { font-size: 16px; font-weight: 700; color: #111827; margin-top: 4px; }
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+        .loading.active { display: block; }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #ee4d2d;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<header class="brand-gradient text-white py-8">
+    <div class="max-w-7xl mx-auto px-6">
+        <div class="flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl font-bold mb-2">🚀 Shopee Pro Analyzer</h1>
+                <p class="text-orange-100">Diagnóstico Automático · Sistema 2 Minutos · Por Jhennifer Bicalho</p>
+            </div>
+            <div class="text-right">
+                <p class="text-sm text-orange-100">Desenvolvido por</p>
+                <a href="https://instagram.com/jhennifer.bicalho" target="_blank" class="font-bold text-white hover:underline">@jhennifer.bicalho</a>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-6 py-8">
+
+    <!-- UPLOAD -->
+    <section id="uploadSection" class="mb-8">
+        <div class="drop-zone rounded-2xl p-12 text-center cursor-pointer" id="dropZone">
+            <input type="file" id="fileInput" accept=".csv" class="hidden">
+            <div class="text-6xl mb-4">📊</div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-3">Carregue seu relatório da Shopee</h2>
+            <p class="text-gray-600 max-w-2xl mx-auto mb-6">
+                Arraste o arquivo CSV ou clique para selecionar. <strong>Análise automática e instantânea!</strong>
+            </p>
+            <button class="btn-primary">Selecionar Arquivo CSV</button>
+            <p class="text-xs text-gray-500 mt-4">🔒 100% offline e seguro · Seus dados não saem do navegador</p>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p class="text-lg font-semibold text-gray-700">Analisando seus dados...</p>
+            <p class="text-sm text-gray-500">Detectando colunas e calculando métricas</p>
+        </div>
+    </section>
+
+    <!-- DASHBOARD -->
+    <section id="dashboard" class="hidden space-y-6">
+        
+        <!-- KPIs -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="kpi-box">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs text-gray-500 font-semibold uppercase">GMV Total</span>
+                    <span class="text-2xl">💰</span>
+                </div>
+                <p class="text-3xl font-bold text-gray-800" id="kpiGMV">R$ 0,00</p>
+                <p class="text-xs text-gray-500 mt-1">Receita bruta</p>
+            </div>
+            <div class="kpi-box">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs text-gray-500 font-semibold uppercase">Investido em Ads</span>
+                    <span class="text-2xl">💸</span>
+                </div>
+                <p class="text-3xl font-bold text-red-600" id="kpiAds">R$ 0,00</p>
+                <p class="text-xs text-gray-500 mt-1">Gasto total</p>
+            </div>
+            <div class="kpi-box">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs text-gray-500 font-semibold uppercase">ROAS Médio</span>
+                    <span class="text-2xl">🎯</span>
+                </div>
+                <p class="text-3xl font-bold text-emerald-600" id="kpiROAS">0,0x</p>
+                <p class="text-xs text-gray-500 mt-1">Retorno sobre investimento</p>
+            </div>
+            <div class="kpi-box">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs text-gray-500 font-semibold uppercase">Cliques</span>
+                    <span class="text-2xl">🖱️</span>
+                </div>
+                <p class="text-3xl font-bold text-blue-600" id="kpiClicks">0</p>
+                <p class="text-xs text-gray-500 mt-1">CPC: <span id="kpiCPC">R$ 0,00</span></p>
+            </div>
+        </div>
+
+        <!-- VEREDITO -->
+        <div class="card p-6">
+            <h2 class="text-xl font-bold mb-4">👑 Veredicto Executivo</h2>
+            <div id="execVerdict" class="rounded-xl p-6 text-white bg-gray-800 mb-6">
+                Carregue um arquivo para ver o diagnóstico...
+            </div>
+            
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div class="pill-exc text-center rounded-xl py-4">
+                    <div class="text-3xl font-bold" id="cntExc">0</div>
+                    <div class="text-sm opacity-90">⭐ Excelente</div>
+                </div>
+                <div class="pill-good text-center rounded-xl py-4">
+                    <div class="text-3xl font-bold" id="cntGood">0</div>
+                    <div class="text-sm opacity-90">✅ Bom</div>
+                </div>
+                <div class="pill-warn text-center rounded-xl py-4">
+                    <div class="text-3xl font-bold" id="cntWarn">0</div>
+                    <div class="text-sm opacity-90">️ Atenção</div>
+                </div>
+                <div class="pill-crit text-center rounded-xl py-4">
+                    <div class="text-3xl font-bold" id="cntCrit">0</div>
+                    <div class="text-sm opacity-90">🚨 Crítico</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PRODUTOS -->
+        <div class="card p-6">
+            <h2 class="text-xl font-bold mb-4">📦 Análise por Anúncio</h2>
+            
+            <div class="flex flex-wrap gap-2 mb-4">
+                <button class="tab-btn active" data-filter="all">Todos (<span id="cntAll">0</span>)</button>
+                <button class="tab-btn" data-filter="excellent">⭐ Excelente</button>
+                <button class="tab-btn" data-filter="good">✅ Bom</button>
+                <button class="tab-btn" data-filter="warning">⚠️ Atenção</button>
+                <button class="tab-btn" data-filter="critical">🚨 Crítico</button>
+            </div>
+
+            <div class="flex gap-3 mb-6">
+                <input type="text" id="searchInput" placeholder="🔍 Buscar anúncio..." class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+                <select id="sortSelect" class="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-500">
+                    <option value="roas-desc"> ROAS (maior)</option>
+                    <option value="roas-asc">🔄 ROAS (menor)</option>
+                    <option value="gmv-desc">💰 GMV (maior)</option>
+                    <option value="ads-desc"> Despesas (maior)</option>
+                    <option value="ctr-desc">🖱️ CTR (maior)</option>
+                </select>
+            </div>
+
+            <div id="productsList"></div>
+        </div>
+
+        <!-- REGRAS -->
+        <div class="card p-6">
+            <h2 class="text-xl font-bold mb-4"> Regras do Sistema 2 Minutos</h2>
+            <div class="grid md:grid-cols-2 gap-6">
+                <div>
+                    <h3 class="font-bold mb-3">🎯 Ajuste de Meta ROAS</h3>
+                    <div class="space-y-2 text-sm">
+                        <div class="flex justify-between items-center p-3 bg-emerald-50 rounded-lg">
+                            <span>ROAS 30-36</span>
+                            <span class="font-bold text-emerald-700">Manter meta 35</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-blue-50 rounded-lg">
+                            <span>ROAS > 36</span>
+                            <span class="font-bold text-blue-700">Reduzir para 30</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-amber-50 rounded-lg">
+                            <span>ROAS 20-29</span>
+                            <span class="font-bold text-amber-700">Aumentar para 40</span>
+                        </div>
+                        <div class="flex justify-between items-center p-3 bg-red-50 rounded-lg">
+                            <span>ROAS < 20</span>
+                            <span class="font-bold text-red-700">Aumentar para 50</span>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="font-bold mb-3">⚠️ Sinais de Alerta</h3>
+                    <div class="space-y-2 text-sm">
+                        <div class="p-3 bg-red-50 rounded-lg"><strong>CTR < 0,8%</strong> - Trocar foto/título urgente</div>
+                        <div class="p-3 bg-amber-50 rounded-lg"><strong>CTR < 1,5%</strong> - Otimizar criativo</div>
+                        <div class="p-3 bg-orange-50 rounded-lg"><strong>Conversão < 3%</strong> - Revisar preço/frete</div>
+                        <div class="p-3 bg-purple-50 rounded-lg"><strong>Alto gasto + ROAS baixo</strong> - Pausar campanha</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modal">
+    <div class="modal-box">
+        <div class="brand-gradient text-white p-6 rounded-t-2xl flex justify-between items-center">
+            <h3 class="text-xl font-bold" id="modalTitle">Análise Detalhada</h3>
+            <button onclick="closeModal()" class="text-3xl hover:opacity-80">&times;</button>
+        </div>
+        <div class="p-6" id="modalBody"></div>
+    </div>
+</div>
+
+<footer class="bg-gray-900 text-white py-6 mt-12">
+    <div class="max-w-7xl mx-auto px-6 text-center text-sm">
+        <p class="mb-2">Siga para mais insights: <a href="https://instagram.com/jhennifer.bicalho" target="_blank" class="text-orange-400 font-semibold hover:underline">@jhennifer.bicalho</a></p>
+        <p class="text-gray-400 text-xs">© 2025 Jhennifer Bicalho · Ferramenta 100% offline e segura</p>
+    </div>
+</footer>
+
+<script>
+let products = [];
+let currentFilter = 'all';
+
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+const loading = document.getElementById('loading');
+
+// Event listeners
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag'));
+dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag');
+    const file = e.dataTransfer.files[0];
+    if (file && file.name.toLowerCase().endsWith('.csv')) {
+        processCSV(file);
+    }
+});
+fileInput.addEventListener('change', e => {
+    if (e.target.files[0]) processCSV(e.target.files[0]);
+});
+
+function processCSV(file) {
+    loading.classList.add('active');
+    
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const text = e.target.result;
+        const lines = text.split('\n');
+        
+        // Encontra a linha de cabeçalho (que contém "Nome do Anúncio")
+        let headerIndex = 0;
+        for (let i = 0; i < lines.length; i++) {
+            if (lines[i].includes('Nome do Anúncio')) {
+                headerIndex = i;
+                break;
+            }
+        }
+        
+        // Pega apenas as linhas a partir do cabeçalho
+        const csvData = lines.slice(headerIndex).join('\n');
+        
+        Papa.parse(csvData, {
+            header: true,
+            skipEmptyLines: true,
+            delimiter: ',',
+            encoding: 'UTF-8',
+            complete: function(results) {
+                setTimeout(() => {
+                    if (results.data && results.data.length > 0) {
+                        analyzeData(results.data);
+                    } else {
+                        alert('❌ Arquivo CSV vazio ou formato inválido.');
+                        loading.classList.remove('active');
+                    }
+                }, 800);
+            },
+            error: function(err) {
+                alert('❌ Erro ao ler CSV: ' + err.message);
+                loading.classList.remove('active');
+            }
+        });
+    };
+    reader.readAsText(file, 'UTF-8');
+}
+
+function analyzeData(data) {
+    products = data.map(row => {
+        // Mapeamento EXATO das colunas do CSV da Shopee
+        const p = {
+            name: row['Nome do Anúncio'] || 'Produto sem nome',
+            id: row['ID do produto'] || 'SKU-' + Math.random().toString(36).slice(2,8),
+            status: row['Status'] || '',
+            impressions: toNumber(row['Impressões']),
+            clicks: toNumber(row['Cliques']),
+            ctr: toNumber(row['CTR']),
+            conversions: toNumber(row['Conversões']),
+            conversionsDirect: toNumber(row['Conversões Diretas']),
+            convRate: toNumber(row['Taxa de Conversão']),
+            convRateDirect: toNumber(row['Taxa de Conversão Direta']),
+            itemsSold: toNumber(row['Itens Vendidos']),
+            itemsSoldDirect: toNumber(row['Itens Vendidos Diretos']),
+            gmv: toNumber(row['GMV']),
+            revenue: toNumber(row['Receita direta']),
+            adsSpend: toNumber(row['Despesas']),
+            roas: toNumber(row['ROAS']),
+            roasDirect: toNumber(row['ROAS Direto']),
+            acos: toNumber(row['ACOS']),
+            acosDirect: toNumber(row['ACOS Direto']),
+        };
+        
+        // Calcula métricas se não vierem ou forem zero
+        if (p.roas === 0 && p.adsSpend > 0) p.roas = p.gmv / p.adsSpend;
+        if (p.ctr === 0 && p.impressions > 0) p.ctr = (p.clicks / p.impressions) * 100;
+        if (p.convRate === 0 && p.clicks > 0) p.convRate = (p.conversions / p.clicks) * 100;
+        p.cpc = p.clicks > 0 ? p.adsSpend / p.clicks : 0;
+        
+        diagnose(p);
+        return p;
+    });
+    
+    renderDashboard();
+    loading.classList.remove('active');
+    document.getElementById('uploadSection').classList.add('hidden');
+    document.getElementById('dashboard').classList.remove('hidden');
+}
+
+function toNumber(v) {
+    if (v === null || v === undefined || v === '' || v === '-') return 0;
+    if (typeof v === 'number') return v;
+    
+    // Remove R$, espaços e %
+    let s = String(v).replace(/[R$\s%]/g, '');
+    
+    // Verifica se tem vírgula (formato brasileiro: 1.234,56)
+    if (s.includes(',')) {
+        // Remove pontos de milhar e troca vírgula por ponto
+        s = s.replace(/\./g, '').replace(',', '.');
+    }
+    // Se não tem vírgula mas tem ponto, é decimal (formato CSV Shopee: 75.60)
+    // Não faz nada, mantém o ponto como está
+    
+    const n = parseFloat(s);
+    return isNaN(n) ? 0 : n;
+}
+
+// Função para formatar moeda brasileira
+function formatMoney(value) {
+    return 'R$ ' + value.toFixed(2).replace('.', ',');
+}
+
+// Função para formatar número com vírgula
+function formatNumber(value, decimals = 2) {
+    return value.toFixed(decimals).replace('.', ',');
+}
+
+// Função para formatar porcentagem
+function formatPercent(value) {
+    return formatNumber(value, 2) + '%';
+}
+
+// Função para formatar ROAS
+function formatROAS(value) {
+    return formatNumber(value, 2) + 'x';
+}
+
+function diagnose(p) {
+    p.recs = [];
+    
+    // Status por ROAS
+    if (p.roas >= 35) p.status = 'excellent';
+    else if (p.roas >= 30) p.status = 'good';
+    else if (p.roas >= 20) p.status = 'warning';
+    else p.status = 'critical';
+    
+    // ROAS Action
+    if (p.roas >= 30 && p.roas <= 36) {
+        p.roasAction = { label: 'Manter meta 35', type: 'low', icon: '✅' };
+        p.recs.push({ type: 'low', priority: 'Manter', text: 'ROAS estável. Mantenha meta em 35.', icon: '✅', cat: 'ROAS' });
+    } else if (p.roas > 36) {
+        p.roasAction = { label: 'Reduzir meta para 30', type: 'med', icon: '📉' };
+        p.recs.push({ type: 'med', priority: 'Ajustar', text: 'ROAS alto. Reduza para 30 para aumentar volume.', icon: '📉', cat: 'ROAS' });
+    } else if (p.roas >= 20 && p.roas < 30) {
+        p.roasAction = { label: 'Aumentar meta para 40', type: 'med', icon: '📈' };
+        p.recs.push({ type: 'med', priority: 'Ajustar', text: 'ROAS médio. Aumente para 40.', icon: '📈', cat: 'ROAS' });
+    } else if (p.roas > 0 && p.roas < 20) {
+        p.roasAction = { label: 'Aumentar meta para 50', type: 'high', icon: '🚨' };
+        p.recs.push({ type: 'high', priority: 'Urgente', text: 'ROAS baixo. Aumente para 50 urgentemente.', icon: '🚨', cat: 'ROAS' });
+    }
+    
+    // CTR Action
+    if (p.ctr > 0 && p.ctr < 0.8) {
+        p.creativeAction = { label: 'Trocar foto e título', type: 'high', icon: '📸' };
+        p.recs.push({ type: 'high', priority: 'Crítico', text: 'CTR muito baixo. Troque foto e título.', icon: '📸', cat: 'Criativo' });
+    } else if (p.ctr > 0 && p.ctr < 1.5) {
+        p.creativeAction = { label: 'Otimizar criativo', type: 'med', icon: '🎨' };
+        p.recs.push({ type: 'med', priority: 'Atenção', text: 'CTR abaixo. Melhore foto e título.', icon: '🎨', cat: 'Criativo' });
+    } else {
+        p.creativeAction = { label: 'Foto e título OK', type: 'low', icon: '✅' };
+    }
+    
+    // Conversão
+    if (p.convRate < 3 && p.clicks >= 30) {
+        p.convAction = { label: 'Revisar preço/frete', type: 'high', icon: '💰' };
+        p.recs.push({ type: 'high', priority: 'Verificar', text: `Conversão baixa (${formatPercent(p.convRate)}).`, icon: '💰', cat: 'Conversão' });
+    } else {
+        p.convAction = { label: 'Conversão OK', type: 'low', icon: '✅' };
+    }
+    
+    // Budget
+    if (p.adsSpend > 100 && p.roas < 15 && p.roas > 0) {
+        p.budgetAction = { label: 'Pausar campanha', type: 'high', icon: '️' };
+        p.recs.push({ type: 'high', priority: 'Pausar', text: `Alto gasto com ROAS baixo. Pause!`, icon: '⏸️', cat: 'Orçamento' });
+    } else if (p.roas > 40 && p.conversions >= 5) {
+        p.budgetAction = { label: 'Escalar (+20%)', type: 'low', icon: '🚀' };
+        p.recs.push({ type: 'low', priority: 'Escalar', text: 'Excelente! Aumente orçamento.', icon: '', cat: 'Orçamento' });
+    } else {
+        p.budgetAction = { label: 'Manter orçamento', type: 'low', icon: '✅' };
+    }
+    
+    // Sem vendas
+    if (p.conversions === 0 && p.clicks > 20) {
+        p.recs.push({ type: 'high', priority: 'Diagnóstico', text: 'Cliques sem vendas. Simule compra.', icon: '🔍', cat: 'Diagnóstico' });
+    }
+    
+    // Sem impressões
+    if (p.impressions === 0 && p.adsSpend === 0) {
+        p.recs.push({ type: 'info', priority: 'Info', text: 'Sem impressões. Verifique campanha.', icon: '📡', cat: 'Info' });
+    }
+    
+    p.verdict = buildVerdict(p);
+}
+
+function buildVerdict(p) {
+    const actions = [];
+    if (p.roasAction?.type === 'high') actions.push('AUMENTAR ROAS');
+    else if (p.roasAction?.label?.includes('Aumentar')) actions.push('AUMENTAR ROAS');
+    else if (p.roasAction?.label?.includes('Reduzir')) actions.push('BAIXAR ROAS');
+    else if (p.roasAction?.label?.includes('Manter')) actions.push('MANTER ROAS');
+    
+    if (p.creativeAction?.type === 'high') actions.push('TROCAR FOTO/TÍTULO');
+    else if (p.creativeAction?.type === 'med') actions.push('OTIMIZAR CRIATIVO');
+    
+    if (p.convAction?.type === 'high') actions.push('REVISAR PREÇO');
+    if (p.budgetAction?.label?.includes('Pausar')) actions.push('PAUSAR');
+    if (p.budgetAction?.label?.includes('Escalar')) actions.push('ESCALAR');
+    
+    return actions.length ? actions : ['Monitorar'];
+}
+
+function renderDashboard() {
+    const tGMV = products.reduce((s, p) => s + p.gmv, 0);
+    const tAds = products.reduce((s, p) => s + p.adsSpend, 0);
+    const tClicks = products.reduce((s, p) => s + p.clicks, 0);
+    const roas = tAds > 0 ? tGMV / tAds : 0;
+    const cpc = tClicks > 0 ? tAds / tClicks : 0;
+    
+    document.getElementById('kpiGMV').textContent = formatMoney(tGMV);
+    document.getElementById('kpiAds').textContent = formatMoney(tAds);
+    document.getElementById('kpiROAS').textContent = formatROAS(roas);
+    document.getElementById('kpiClicks').textContent = tClicks.toLocaleString('pt-BR');
+    document.getElementById('kpiCPC').textContent = formatMoney(cpc);
+    
+    const exc = products.filter(p => p.status === 'excellent').length;
+    const good = products.filter(p => p.status === 'good').length;
+    const warn = products.filter(p => p.status === 'warning').length;
+    const crit = products.filter(p => p.status === 'critical').length;
+    
+    document.getElementById('cntExc').textContent = exc;
+    document.getElementById('cntGood').textContent = good;
+    document.getElementById('cntWarn').textContent = warn;
+    document.getElementById('cntCrit').textContent = crit;
+    document.getElementById('cntAll').textContent = products.length;
+    
+    renderVerdict(tGMV, tAds, roas, exc, good, warn, crit);
+    renderProducts();
+}
+
+function renderVerdict(gmv, ads, roas, exc, good, warn, crit) {
+    const el = document.getElementById('execVerdict');
+    const total = products.length;
+    const healthy = exc + good;
+    const pctHealthy = total > 0 ? Math.round((healthy / total) * 100) : 0;
+    
+    let title, subtitle, color;
+    if (roas >= 30 && pctHealthy >= 70) {
+        title = '🏆 Conta saudável — foque em escalar';
+        subtitle = `ROAS ${formatROAS(roas)} e ${pctHealthy}% performando bem.`;
+        color = 'background: linear-gradient(135deg, #059669, #10b981);';
+    } else if (roas >= 20) {
+        title = '⚠️ Conta em ajuste — aplique Sistema 2 Minutos';
+        subtitle = `ROAS ${formatROAS(roas)}. Ajuste metas conforme tabela.`;
+        color = 'background: linear-gradient(135deg, #d97706, #f59e0b);';
+    } else {
+        title = ' Conta crítica — ação imediata';
+        subtitle = `ROAS ${formatROAS(roas)}. Pause anúncios com alto gasto.`;
+        color = 'background: linear-gradient(135deg, #dc2626, #ef4444);';
+    }
+    
+    el.style.cssText = color;
+    el.innerHTML = `
+        <div class="text-xl font-bold mb-2">${title}</div>
+        <div class="text-sm opacity-95 mb-4">${subtitle}</div>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+            <div class="bg-white/20 rounded-lg p-3"><strong>${total}</strong> anúncios</div>
+            <div class="bg-white/20 rounded-lg p-3"><strong>${healthy}</strong> performando bem</div>
+            <div class="bg-white/20 rounded-lg p-3"><strong>${warn + crit}</strong> precisam ajuste</div>
+            <div class="bg-white/20 rounded-lg p-3">Lucro: <strong>${formatMoney(gmv - ads)}</strong></div>
+        </div>
+    `;
+}
+
+function renderProducts() {
+    const term = document.getElementById('searchInput').value.toLowerCase();
+    const sort = document.getElementById('sortSelect').value;
+    
+    let list = products.filter(p => {
+        const fOk = currentFilter === 'all' || p.status === currentFilter;
+        const sOk = p.name.toLowerCase().includes(term) || String(p.id).toLowerCase().includes(term);
+        return fOk && sOk;
+    });
+    
+    const sorters = {
+        'roas-desc': (a, b) => b.roas - a.roas,
+        'roas-asc': (a, b) => a.roas - b.roas,
+        'gmv-desc': (a, b) => b.gmv - a.gmv,
+        'ads-desc': (a, b) => b.adsSpend - a.adsSpend,
+        'ctr-desc': (a, b) => b.ctr - a.ctr,
+    };
+    list.sort(sorters[sort] || sorters['roas-desc']);
+    
+    const container = document.getElementById('productsList');
+    if (!list.length) {
+        container.innerHTML = '<div class="text-center text-gray-500 py-10">Nenhum anúncio encontrado.</div>';
+        return;
+    }
+    
+    container.innerHTML = list.map(p => {
+        const pillClass = p.status === 'excellent' ? 'pill-exc' : p.status === 'good' ? 'pill-good' : p.status === 'warning' ? 'pill-warn' : 'pill-crit';
+        const pillLabel = p.status === 'excellent' ? '⭐ Excelente' : p.status === 'good' ? '✅ Bom' : p.status === 'warning' ? '️ Atenção' : '🚨 Crítico';
+        const roasColor = p.roas >= 30 ? 'text-emerald-600' : p.roas >= 20 ? 'text-amber-600' : 'text-red-600';
+        const ctrColor = p.ctr >= 1.5 ? 'text-emerald-600' : p.ctr >= 0.8 ? 'text-amber-600' : 'text-red-600';
+        
+        const topRecs = p.recs.slice(0, 2).map(r => `
+            <div class="rec-card rec-${r.type}">
+                <strong>${r.icon} ${r.priority}:</strong> ${r.text}
+            </div>
+        `).join('');
+        
+        return `
+            <div class="product-card" onclick="openModal('${p.id}')">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-3">
+                    <div class="flex-1">
+                        <h3 class="font-bold text-gray-800">${p.name}</h3>
+                        <p class="text-xs text-gray-500">ID: ${p.id} ${p.status ? '· ' + p.status : ''}</p>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="status-pill ${pillClass}">${pillLabel}</span>
+                        <span class="status-pill ${pillClass}">${p.verdict[0] || 'Monitorar'}</span>
+                    </div>
+                </div>
+                
+                <div class="metric-grid">
+                    <div class="metric-item"><div class="metric-label">GMV</div><div class="metric-value">${formatMoney(p.gmv)}</div></div>
+                    <div class="metric-item"><div class="metric-label">Gasto</div><div class="metric-value text-red-600">${formatMoney(p.adsSpend)}</div></div>
+                    <div class="metric-item"><div class="metric-label">ROAS</div><div class="metric-value ${roasColor}">${formatROAS(p.roas)}</div></div>
+                    <div class="metric-item"><div class="metric-label">CTR</div><div class="metric-value ${ctrColor}">${formatPercent(p.ctr)}</div></div>
+                    <div class="metric-item"><div class="metric-label">Cliques</div><div class="metric-value">${p.clicks}</div></div>
+                    <div class="metric-item"><div class="metric-label">Vendas</div><div class="metric-value">${p.conversions}</div></div>
+                    <div class="metric-item"><div class="metric-label">Conv.</div><div class="metric-value">${formatPercent(p.convRate)}</div></div>
+                    <div class="metric-item"><div class="metric-label">CPC</div><div class="metric-value">${formatMoney(p.cpc)}</div></div>
+                </div>
+                
+                <div class="mt-3">${topRecs}</div>
+                <p class="text-[11px] text-gray-400 mt-2 text-right">Clique para diagnóstico completo →</p>
+            </div>
+        `;
+    }).join('');
+}
+
+function openModal(id) {
+    const p = products.find(x => String(x.id) === String(id));
+    if (!p) return;
+    
+    document.getElementById('modalTitle').textContent = p.name;
+    const pillClass = p.status === 'excellent' ? 'pill-exc' : p.status === 'good' ? 'pill-good' : p.status === 'warning' ? 'pill-warn' : 'pill-crit';
+    const pillLabel = p.status === 'excellent' ? '⭐ Excelente' : p.status === 'good' ? '✅ Bom' : p.status === 'warning' ? '️ Atenção' : '🚨 Crítico';
+    
+    const recsHtml = p.recs.map(r => `
+        <div class="rec-card rec-${r.type}">
+            <div class="flex items-start gap-2">
+                <div class="text-2xl">${r.icon}</div>
+                <div class="flex-1">
+                    <div class="flex items-center gap-2 mb-1 flex-wrap">
+                        <strong class="text-sm">${r.priority}</strong>
+                        <span class="text-[10px] bg-gray-200 px-2 py-0.5 rounded uppercase">${r.cat}</span>
+                    </div>
+                    <p class="text-sm text-gray-700">${r.text}</p>
+                </div>
+            </div>
+        </div>
+    `).join('');
+    
+    document.getElementById('modalBody').innerHTML = `
+        <div class="flex justify-between items-center mb-6 flex-wrap gap-2">
+            <div>
+                <p class="text-xs text-gray-500">ID do Produto</p>
+                <p class="font-semibold">${p.id}</p>
+            </div>
+            <div class="status-pill ${pillClass}">${pillLabel}</div>
+        </div>
+        
+        <div class="metric-grid mb-6">
+            <div class="metric-item"><div class="metric-label">GMV</div><div class="metric-value text-xl">${formatMoney(p.gmv)}</div></div>
+            <div class="metric-item"><div class="metric-label">Gasto Ads</div><div class="metric-value text-xl text-red-600">${formatMoney(p.adsSpend)}</div></div>
+            <div class="metric-item"><div class="metric-label">ROAS</div><div class="metric-value text-xl">${formatROAS(p.roas)}</div></div>
+            <div class="metric-item"><div class="metric-label">CTR</div><div class="metric-value text-xl">${formatPercent(p.ctr)}</div></div>
+            <div class="metric-item"><div class="metric-label">Impressões</div><div class="metric-value text-xl">${p.impressions}</div></div>
+            <div class="metric-item"><div class="metric-label">Cliques</div><div class="metric-value text-xl">${p.clicks}</div></div>
+            <div class="metric-item"><div class="metric-label">Vendas</div><div class="metric-value text-xl text-emerald-600">${p.conversions}</div></div>
+            <div class="metric-item"><div class="metric-label">Conversão</div><div class="metric-value text-xl">${formatPercent(p.convRate)}</div></div>
+        </div>
+        
+        <h4 class="font-bold mb-3"> Plano de Ação</h4>
+        <div class="grid md:grid-cols-2 gap-3 mb-6">
+            <div class="p-3 rounded-lg bg-blue-50 border border-blue-200">
+                <div class="text-[11px] uppercase font-bold text-blue-700 mb-1">Meta ROAS</div>
+                <div class="font-bold">${p.roasAction?.label || '—'}</div>
+            </div>
+            <div class="p-3 rounded-lg bg-purple-50 border border-purple-200">
+                <div class="text-[11px] uppercase font-bold text-purple-700 mb-1">Foto/Título</div>
+                <div class="font-bold">${p.creativeAction?.label || '—'}</div>
+            </div>
+            <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+                <div class="text-[11px] uppercase font-bold text-emerald-700 mb-1">Conversão</div>
+                <div class="font-bold">${p.convAction?.label || '—'}</div>
+            </div>
+            <div class="p-3 rounded-lg bg-orange-50 border border-orange-200">
+                <div class="text-[11px] uppercase font-bold text-orange-700 mb-1">Orçamento</div>
+                <div class="font-bold">${p.budgetAction?.label || '—'}</div>
+            </div>
+        </div>
+        
+        <h4 class="font-bold mb-3">📋 Todas as Recomendações</h4>
+        <div class="space-y-2 mb-6">${recsHtml || '<p class="text-sm text-gray-500">Sem recomendações.</p>'}</div>
+        
+        <div class="p-4 bg-gray-50 rounded-lg text-xs text-gray-600">
+            <strong>📘 Lembrete:</strong> Ajuste apenas meta ROAS · Aguarde 7 dias · Nunca exclua campanhas
+        </div>
+    `;
+    
+    document.getElementById('modal').classList.add('open');
+}
+
+function closeModal() {
+    document.getElementById('modal').classList.remove('open');
+}
+document.getElementById('modal').addEventListener('click', e => {
+    if (e.target.id === 'modal') closeModal();
+});
+
+// Filtros
+document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.dataset.filter;
+        renderProducts();
+    });
+});
+document.getElementById('searchInput').addEventListener('input', renderProducts);
+document.getElementById('sortSelect').addEventListener('change', renderProducts);
+</script>
+
+</body>
+</html>
